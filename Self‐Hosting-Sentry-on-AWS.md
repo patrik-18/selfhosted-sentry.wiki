@@ -10,6 +10,7 @@ Given the requirement to handle 200M traceable requests per month with 1% failur
 ## Infrastructure as Code (IaC)
 Based on the first question, I have implemented the entire infrastructure using Terraform to ensure repeatability, scalability, and version control. The infrastructure is provisioned as code to prevent configuration drift and enable automated deployments.
 
+![Self-hosted Sentry Infra](https://github.com/patrik-18/selfhosted-sentry/blob/main/others/infra_sentry.png)
 
 ## AWS Services Used
 - EKS (Elastic Kubernetes Service) → Runs Sentry’s application components
