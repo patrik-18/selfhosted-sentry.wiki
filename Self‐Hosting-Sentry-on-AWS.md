@@ -1,6 +1,6 @@
 # Introduction
 
-This Wiki page describing how did I designed and partially implemented a self-hosted version Sentry on AWS using Kubernetes (EKS). This approach ensures greater control over data, security, and cost optimization while maintaining scalability for high event volumes.
+This Wiki page describes how did I designed and partially implemented a self-hosted version Sentry on AWS using Kubernetes (EKS). This approach ensures greater control over data, security, and cost optimization while maintaining scalability for high event volumes.
 Given the requirement to handle 200M traceable requests per month with 1% failure rate (2M errors/month) and 200K session replays, I have designed an architecture that meets these demands efficiently.
 
 
@@ -23,10 +23,10 @@ Based on the first question, I have implemented the entire infrastructure using 
 ## Networking and Security Design
 - A VPC with private subnets ensures that RDS and ElastiCache are not exposed to the public
 - Security groups and IAM roles enforce the principle of least privilege
-- Ingress through ALB allows only HTTPS traffic with appropriate authentication controls
+- Ingress through ALB allows only HTTPS traffic with appropriate authentication controls with a big scalability option
 
 
-## Implematation
+## Implemetation
 - [Terraform modules](https://github.com/patrik-18/selfhosted-sentry/tree/main/terraform/modules) for VPC, EKS, RDS, and ElastiCache (terraform/modules/*)
 - Security Group and IAM configurations (terraform/modules/security)
 
@@ -42,13 +42,21 @@ I designed a CI/CD pipeline using GitHub Actions to automate infrastructure depl
 
 #  2. Application Monitoring & Performance Optimization
 
-## 2.1 Service Level Indicators (SLIs)
-To ensure high availability and performance, I track the following SLIs:
-- Uptime: Sentry API must be available 99.95% of the time.
-- Failure Rate: Must not exceed 1%.
-- Latency: API response time should be under 500ms
+## 2.1 Service Level Indicators (SLIs) & Objectives (SLOs)
+To ensure high availability and performance, I would track these following SLIs:
+- Availability: Sentry API must be available (e.g.: 99.95% of the time)
+- Error Rate: Percentage of failed requests (e.g.: must not exceed 1%)
+- Latency: API response time (e.g.: should be under 500ms, this time can vary based on the real measurement on PROD environment)
 
 ## 2.2 Monitoring Stack
+As the monitoring tool for availability, I would choose the BetterStack, as it has a few free features, also the pricing (pay as you go) is defined very friendly for a small amount of alarms, heartbeats or playwright checks or any advanced monitoring features for the future. Also is good to have monitoring, at least for the basics outside of the AWS.
+
+For our EKS cluster we will use Prometheus as the main metrics collection system. Prometheus will scrape metrics from EKS, Sentry pods, and key services, Grafana will provide real-time dashboards to visualize Sentry's performance, error rates, and resource usage.
+
+We will use AWS CloudWatch to monitor infrastructure components like RDS, ElastiCache, Load Balancer (ALB), and VPC networking. From the CloudWatch we can use default or custom metrics, which we can use for advanced monitoring of AWS resources and its performance (CPU usage, slow queries, memory, network latency and many more).
+
+### Summary
+
 - BetterStack Monitoring → Monitors uptime and sends alerts for failures
 - Prometheus + Grafana → Tracks EKS and application metrics
 - AWS CloudWatch → Monitors database and networking health
@@ -56,12 +64,12 @@ To ensure high availability and performance, I track the following SLIs:
 
 # 3. Cost Estimation & Compare with Sentry Cloud
 
-From the official [Sentry pricing web page](https://sentry.io/pricing/) I calculated the price from around **$1 040/monthly**. As I put there values from the assigment:
+From the official [Sentry pricing web page](https://sentry.io/pricing/) I calculated the price around **$1 040/monthly**. As I put there values from the assignment:
 - 200M traceable requests monthly
 - 2M errors
 - 200K session replays
 
-For some values I couldn't type exact number so the price is only my best estimate. Also I counted with annual bill as its more afforadable.
+For some values I couldn't type exact number so the price is only my best estimate. Also I counted with annual bill as its more affordable.
 
 <meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-b1845548-7fff-1f07-749f-cf1ff6c84d25"><p dir="ltr" style="line-height:1.38;margin-top:12pt;margin-bottom:12pt;"><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Below is an estimated monthly cost breakdown for the AWS-hosted Sentry setup:</span></p><div dir="ltr" style="margin-left:0pt;" align="left">
 Service | AWS Cost Estimate
@@ -94,7 +102,7 @@ In contrast with the Sentry official, the self-hosted setup could be much more c
 
 To support 300M requests/month, I designed the system to be horizontally scalable:
 
-- EKS AutoscalingI → ncrease/decrease node count dynamically (min_size=2, max_size=6)
+- EKS Autoscaling → Increase/decrease nodes count dynamically (min_size=2, max_size=6)
 - RDS Read Replicas → Reduce load on the primary database
 - ElastiCache Scaling → Increase Redis memory size dynamically
 - Ingress Load Balancing → AWS ALB can handle increased traffic very effectively
@@ -109,12 +117,12 @@ The key infrastructure components are EKS where the Sentry app is hosted, Elasti
 The extended version of my solution also counting with ALB, R53, S3 and few more components to have a solution fully ready and completed based on the requirements.  
 
 
-The code itself is stored in GitHub repo. Deployment proccess is done by GitHub Action, where I implemented few workflows: TF plan/apply/destroy to manage deployment of terraform code and Deploy EKS workflow to deloy Setry app into EKS cluster via Heml chart.
+The code itself is stored in GitHub repo. Deployment process is done by GitHub Action, where I implemented few workflows: TF plan/apply/destroy to manage deployment of terraform code and Deploy EKS workflow to deploy Sentry app into EKS cluster via Helm chart.
 
 
 Sentry app is installed with its three components: Kafka which is used for message queue to handle large event ingestion for real-time processing, ClickHouse that handles event ingestion and analytics for Sentry, and Zookeeper which manages Kafka clusters. 
 
-I could also use the built in database but as the task was focused to do scalable solution (and also because I like more native cloud solution) I choose implement it with RDS. The Elasticache (Redis) is used for more recent logs, files, messages. If the record is not found in Redis, app then querries RDS. Also there is S3 bucket which should be used only for large files (screenshot, crash report, minidump, ...) that don’t fit in Redis or PostgreSQL and for old resordfs based on retention period. 
+I could also use the built in database but as the task was focused to do scalable solution (and also because I like more native cloud solution) I choose implement it with RDS. The Elasticache (Redis) is used for more recent logs, files, messages. If the record is not found in Redis, app then querries RDS. Also there is S3 bucket which should be used only for large files (screenshot, crash report, minidump, ...) that don’t fit in Redis or PostgreSQL and for old records based on retention period. 
 
 
 
