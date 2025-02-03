@@ -29,7 +29,7 @@ Based on the first question, I have implemented the entire infrastructure using 
 
 ## Implemetation
 - [Terraform modules](https://github.com/patrik-18/selfhosted-sentry/tree/main/terraform/modules) for VPC, EKS, RDS, and ElastiCache (terraform/modules/*)
-- Security Group and IAM configurations (terraform/modules/security)
+- Security Group and IAM configurations
 
 
 ## CI/CD Pipeline for Automated Deployment
