@@ -43,7 +43,7 @@ I designed a CI/CD pipeline using GitHub Actions to automate infrastructure depl
 #  2. Application Monitoring & Performance Optimization
 
 ## 2.1 Service Level Indicators (SLIs)
-- To ensure high availability and performance, I track the following SLIs:
+To ensure high availability and performance, I track the following SLIs:
 - Uptime: Sentry API must be available 99.95% of the time.
 - Failure Rate: Must not exceed 1%.
 - Latency: API response time should be under 500ms
@@ -55,6 +55,14 @@ I designed a CI/CD pipeline using GitHub Actions to automate infrastructure depl
 
 
 # 3. Cost Estimation & Compare with Sentry Cloud
+
+From the official [Sentry pricing web page](https://sentry.io/pricing/) I calculated the price from around **$1 040/monthly**. As I put there values from the assigment:
+- 200M traceable requests monthly
+- 2M errors
+- 200K session replays
+
+For some values I couldn't type exact number so the price is only my best estimate. Also I counted with annual bill as its more afforadable.
+
 <meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-b1845548-7fff-1f07-749f-cf1ff6c84d25"><p dir="ltr" style="line-height:1.38;margin-top:12pt;margin-bottom:12pt;"><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Below is an estimated monthly cost breakdown for the AWS-hosted Sentry setup:</span></p><div dir="ltr" style="margin-left:0pt;" align="left">
 Service | AWS Cost Estimate
 -- | --
@@ -65,8 +73,7 @@ S3 (Session Replays) | $50/month
 ALB & Data Transfer | $75/month
 Total Cost | $550/month
 
-</div><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">In contrast, </span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Sentry Cloud</span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;"> pricing for similar traffic and replays would be </span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">~$1500-$2000/month</span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">. </span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">Self-hosting saves 60-70% of costs</span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;"> but requires </span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:700;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">ongoing operational effort</span><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap;">.</span></b>
-
+In contrast with the Sentry official, the self-hosted setup could be much more cheaper.
 
 # 4. Risks & Mitigation Strategies
 
@@ -94,11 +101,26 @@ To support 300M requests/month, I designed the system to be horizontally scalabl
 
 
 # Conclusion
-By self-hosting Sentry on AWS with EKS, RDS, and ElastiCache, I ensured a cost-efficient, scalable, and production-ready error tracking system.
+
+In this solution of self-hosted Sentry application I used terraform as a IaC to describe all infrastructure resources in AWS.
+
+The key infrastructure components are EKS where the Sentry app is hosted, ElastiCache (Redis) which speeds up application requests by caching frequently accessed data and database instance RDS (PostgreSQL) which stores all application data such as errors, users, and projects. These resources along with VPC and Network resources I also implemented and tested basic functionality in my AWS test account.
+
+The extended version of my solution also counting with ALB, R53, S3 and few more components to have a solution fully ready and completed based on the requirements.  
+
+
+The code itself is stored in GitHub repo. Deployment proccess is done by GitHub Action, where I implemented few workflows: TF plan/apply/destroy to manage deployment of terraform code and Deploy EKS workflow to deloy Setry app into EKS cluster via Heml chart.
+
+
+Sentry app is installed with its three components: Kafka which is used for message queue to handle large event ingestion for real-time processing, ClickHouse that handles event ingestion and analytics for Sentry, and Zookeeper which manages Kafka clusters. 
+
+I could also use the built in database but as the task was focused to do scalable solution (and also because I like more native cloud solution) I choose implement it with RDS. The Elasticache (Redis) is used for more recent logs, files, messages. If the record is not found in Redis, app then querries RDS. Also there is S3 bucket which should be used only for large files (screenshot, crash report, minidump, ...) that don’t fit in Redis or PostgreSQL and for old resordfs based on retention period. 
+
+
 
 This implementation provides: 
-- 60-70% cost savings compared to Sentry Cloud
+- there's around 40-50% cost savings compared to Sentry Cloud
 - Highly available and secure architecture
 - Seamless scalability to handle future traffic growth
 
-This approach gives us full control over error tracking and observability while leveraging AWS scalability and managed services to reduce operational overhead.
+By self-hosting Sentry on AWS with EKS, RDS, and ElastiCache, I ensured a cost-efficient, scalable, and production-ready error tracking system. This approach gives us full control over error tracking and observability while leveraging AWS scalability and managed services to reduce operational overhead.
